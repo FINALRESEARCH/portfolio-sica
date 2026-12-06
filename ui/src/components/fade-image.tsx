@@ -1,6 +1,6 @@
 'use client'
 
-import Image from 'next/image'
+import Image, {type ImageLoader} from 'next/image'
 import {useCallback, useState} from 'react'
 import {blurBackground} from '@/lib/blur'
 import {urlForImage} from '@/sanity/lib/image'
@@ -19,6 +19,15 @@ type FadeImageProps = {
   objectPosition?: string
   /** Fade-in duration; the live site uses 500ms on home and 300ms on projects. */
   fadeDuration?: 300 | 500
+}
+
+/**
+ * Resize on Sanity's CDN instead of re-encoding through `/_next/image`
+ * (Vercel's optimizer bills every cache read). `fit=max` never upscales.
+ */
+function sanityLoader(image: SanityImage): ImageLoader {
+  return ({width}) =>
+    urlForImage(image).width(width).quality(85).fit('max').auto('format').url()
 }
 
 export function FadeImage({
@@ -55,7 +64,7 @@ export function FadeImage({
   if (!image?.asset) return null
 
   const altText = alt || image.alt || ''
-  const src = urlForImage(image).width(2400).quality(85).auto('format').url()
+  const src = urlForImage(image).url()
   const blur = blurBackground(image)
 
   const img = (
@@ -63,6 +72,7 @@ export function FadeImage({
       key={assetId || src}
       ref={imageRef}
       src={src}
+      loader={sanityLoader(image)}
       alt={altText}
       fill={fill}
       width={fill ? undefined : width}
